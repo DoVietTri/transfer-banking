@@ -1,26 +1,67 @@
-import { Injectable } from '@nestjs/common';
-import { CreateAccountDto } from './dto/create-account.dto.js';
-import { UpdateAccountDto } from './dto/update-account.dto.js';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Account, AccountStatus } from './entities/account.entity.js';
+import { QueryFailedError, Repository } from 'typeorm';
+import { CreateAccountCommand } from './interfaces/create-account.interface.js';
+import { DepositCommand } from './interfaces/deposit-account.interface.js';
 
 @Injectable()
 export class AccountsService {
-  create(createAccountDto: CreateAccountDto) {
-    return 'This action adds a new account';
+  constructor(
+    @InjectRepository(Account)
+    private readonly accounts: Repository<Account>,
+  ) {}
+
+  async create(command: CreateAccountCommand): Promise<Account> {
+    try {
+      const saved = await this.accounts.save(this.accounts.create(command));
+      return await this.findOne(saved.accountNumber);
+    } catch (error) {
+      if (
+        error instanceof QueryFailedError &&
+        (error.driverError as { code?: string }).code === '23505'
+      ) {
+        throw new ConflictException('Account number already exists');
+      }
+      throw error;
+    }
   }
 
-  findAll() {
-    return `This action returns all accounts`;
+  async findOne(accountNumber: string): Promise<Account> {
+    const account = await this.accounts.findOneBy({ accountNumber });
+    if (!account) {
+      throw new NotFoundException('Account not found');
+    }
+    return account;
   }
 
-  findOne(id: number) {
-    return `This action returns a #${id} account`;
-  }
+  async deposit(command: DepositCommand): Promise<Account> {
+    const { accountNumber, amount } = command;
+    /**
+     * Vì sao không đọc lên, cộng rồi save? Giả sử số dư là 100 và có hai request cùng nạp 50:
+     *  1. Request A đọc được 100.
+     *  2. Request B cũng đọc được 100.
+     *  3. A ghi 150.
+     *  4. B cũng ghi 150.
+     * Kết quả là 150 thay vì 200, mất một lần nạp (lost update).
+     * Với increment, database tự cộng trên giá trị mới nhất và bắt request sau chờ request trước, nên ra đúng 200.
+     * increment(điều_kiện, tên_cột, giá_trị_cộng_thêm)
+     */
+    const result = await this.accounts.increment(
+      { accountNumber, status: AccountStatus.ACTIVE },
+      'balance',
+      amount,
+    );
 
-  update(id: number, updateAccountDto: UpdateAccountDto) {
-    return `This action updates a #${id} account`;
-  }
+    if (!result.affected) {
+      throw new BadRequestException('Account is inactive.');
+    }
 
-  remove(id: number) {
-    return `This action removes a #${id} account`;
+    return await this.findOne(accountNumber);
   }
 }

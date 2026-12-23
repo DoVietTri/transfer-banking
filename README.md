@@ -20,13 +20,13 @@ Copy-Item .env.example .env   # Windows PowerShell
 
 Sau đó điền giá trị cho các biến trong `.env`:
 
-| Biến          | Ý nghĩa                                                     | Giá trị khi học  |
-| ------------- | ----------------------------------------------------------- | ---------------- |
-| `DB_HOST`     | Địa chỉ database (Docker Compose tự đổi thành `db` cho app) | `localhost`      |
-| `DB_PORT`     | Cổng database trên máy                                      | `5432`           |
-| `DB_USERNAME` | Tên đăng nhập                                               | `postgres`       |
-| `DB_PASSWORD` | Mật khẩu                                                    | `postgres`       |
-| `DB_NAME`     | Tên database                                                | `money_transfer` |
+| Biến          | Ý nghĩa                                                     | Giá trị khi học    |
+| ------------- | ----------------------------------------------------------- | ------------------ |
+| `DB_HOST`     | Địa chỉ database (Docker Compose tự đổi thành `db` cho app) | `localhost`        |
+| `DB_PORT`     | Cổng database trên máy                                      | `5432`             |
+| `DB_USERNAME` | Tên đăng nhập                                               | `postgres`         |
+| `DB_PASSWORD` | Mật khẩu                                                    | `postgres`         |
+| `DB_NAME`     | Tên database                                                | `transfer_banking` |
 
 ## Cách 1: chạy toàn bộ bằng Docker
 
@@ -73,7 +73,7 @@ docker compose up --build --watch
 ## Xem bảng và theo dõi dữ liệu
 
 ```bash
-docker compose exec db psql -U postgres -d money_transfer
+docker compose exec db psql -U postgres -d transfer_banking
 ```
 
 ```sql
@@ -88,7 +88,7 @@ SELECT * FROM accounts ORDER BY id;
 
 ```bash
 curl http://localhost:3000
-docker compose exec db psql -U postgres -d money_transfer -c '\dt'
+docker compose exec db psql -U postgres -d transfer_banking -c '\dt'
 ```
 
 Lệnh thứ hai liệt kê các bảng. Bạn sẽ thấy `accounts` và `transfers`.
