@@ -1,126 +1,116 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# Transfer Banking
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+Module chuyển tiền viết bằng NestJS, TypeORM và PostgreSQL.
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+> Trạng thái: đã có cấu hình và entity `Account`, `Transfer`. API tài khoản và nghiệp vụ chuyển tiền đang được phát triển.
 
-## Description
+## Yêu cầu
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+- Docker và Docker Compose
+- Node.js 24 và npm (nếu chạy app ngoài Docker)
 
-## Project setup
+## Cấu hình
+
+Tạo file `.env` từ file mẫu `.env.example`:
 
 ```bash
-$ npm install
+cp .env.example .env          # macOS, Linux, Git Bash
+Copy-Item .env.example .env   # Windows PowerShell
 ```
 
-## Compile and run the project
+Sau đó điền giá trị cho các biến trong `.env`:
+
+| Biến          | Ý nghĩa                                                     | Giá trị khi học  |
+| ------------- | ----------------------------------------------------------- | ---------------- |
+| `DB_HOST`     | Địa chỉ database (Docker Compose tự đổi thành `db` cho app) | `localhost`      |
+| `DB_PORT`     | Cổng database trên máy                                      | `5432`           |
+| `DB_USERNAME` | Tên đăng nhập                                               | `postgres`       |
+| `DB_PASSWORD` | Mật khẩu                                                    | `postgres`       |
+| `DB_NAME`     | Tên database                                                | `money_transfer` |
+
+## Cách 1: chạy toàn bộ bằng Docker
 
 ```bash
-# development
-$ npm run start
-
-# watch mode
-$ npm run start:dev
-
-# production mode
-$ npm run start:prod
+docker compose up --build
 ```
 
-## Run tests
+App chạy tại http://localhost:3000. Trong Docker, app kết nối database qua host `db`.
+
+## Cách 2: database trong Docker, app chạy trên máy
 
 ```bash
-# unit tests
-$ npm run test
-
-# e2e tests
-$ npm run test:e2e
-
-# test coverage
-$ npm run test:cov
+docker compose up -d db
+npm install
+npm run start:dev
 ```
 
-## Deployment
+## Tự cập nhật khi sửa code (watch)
 
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
+Cần Docker Compose 2.22 trở lên. Trong `docker-compose.yml`, ở service `app`, bỏ phần `volumes` (`./src:/app/src`) và thêm:
 
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
+```yaml
+develop:
+  watch:
+    - action: sync
+      path: ./src
+      target: /app/src
+    - action: rebuild
+      path: ./package.json
+    - action: rebuild
+      path: ./package-lock.json
+```
+
+Chạy:
 
 ```bash
-$ npm install -g @nestjs/mau
-$ mau deploy
+docker compose up --build --watch
 ```
 
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
+- Sửa file trong `src`: file được chép vào container, NestJS tự biên dịch lại.
+- Đổi `package.json` hoặc `package-lock.json`: image được build lại.
+- Đổi `.env`: chạy lại lệnh trên.
 
-## Observability
-
-In production applications, observability is essential for understanding how your system behaves, detecting issues early, and maintaining reliable performance.
-
-[NestJS Observe](https://observe.nestjs.com) automatically instruments your NestJS application, giving you deep visibility into your system with minimal setup:
-
-- **Distributed tracing:** Follow requests across services and understand how they flow through your system.
-- **Waterfall analysis:** Visualize request execution and identify slow operations, bottlenecks, and unexpected delays.
-- **Performance analysis:** Analyze application performance in real time and quickly pinpoint areas that need optimization.
-- **Metrics:** Track key application and infrastructure metrics to understand system health and performance trends.
-- **Logging:** Centralize and correlate logs with traces and other telemetry to make debugging easier.
-- **Error tracking:** Detect errors quickly and investigate their root causes with the surrounding context.
-- **SLA monitoring:** Track service-level objectives and identify when your application is approaching or exceeding defined thresholds.
-- **Alarms and alerts:** Set up alerts for critical errors, performance degradation, SLA violations, and other anomalies so your team can react quickly.
-
-This project is already instrumented. To connect it, run this and approve the code it prints at [observe.nestjs.com/link](https://observe.nestjs.com/link) - signing up for free if you have no account:
+## Xem bảng và theo dõi dữ liệu
 
 ```bash
-$ npx @nestjs/observe link
+docker compose exec db psql -U postgres -d money_transfer
 ```
 
-It writes the app key and secret into `.env` and makes every `nest start` script (`start`, `start:dev`, `start:debug`) load it. In production, set `OBSERVE_APP_KEY` and `OBSERVE_APP_SECRET` in the environment instead.
+```sql
+\dt
+SELECT * FROM accounts ORDER BY id;
+\watch 2
+```
 
-Or do it by hand: create an application and an API key at [observe.nestjs.com](https://observe.nestjs.com), and set the pair as `OBSERVE_APP_KEY` and `OBSERVE_APP_SECRET` in the environment the app runs in.
+`\watch 2` chạy lại câu truy vấn vừa rồi mỗi 2 giây. Nhấn `Ctrl+C` để dừng.
 
-The free plan needs no payment details and covers 300,000 events a month. You can also browse the [live demo](https://www.observe-demo.nestjs.com/dashboard) first - the whole dashboard over a busy service's data, with nothing to install.
+## Kiểm tra
 
-## Resources
+```bash
+curl http://localhost:3000
+docker compose exec db psql -U postgres -d money_transfer -c '\dt'
+```
 
-Check out a few resources that may come in handy when working with NestJS:
+Lệnh thứ hai liệt kê các bảng. Bạn sẽ thấy `accounts` và `transfers`.
 
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Auto-instrument your application with [NestJS Observe](https://observe.nestjs.com). Distributed tracing, metrics, and logging made easy. Error tracking and performance monitoring for your NestJS applications.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
+## Dừng project
 
-## Support
+```bash
+docker compose down       # giữ lại dữ liệu
+docker compose down -v    # XÓA toàn bộ dữ liệu
+```
 
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
+## Lỗi thường gặp
 
-## Stay in touch
+| Hiện tượng                                   | Cách xử lý                                                                |
+| -------------------------------------------- | ------------------------------------------------------------------------- |
+| Cổng 5432 đã được dùng                       | Đổi `DB_PORT=5433` trong `.env`                                           |
+| Cổng 3000 đã được dùng                       | Đổi `ports` của service `app` thành `"3001:3000"`                         |
+| Sai mật khẩu sau khi sửa `.env`              | Database vẫn giữ mật khẩu cũ. Chạy `docker compose down -v` (mất dữ liệu) |
+| Cài thêm thư viện nhưng container không nhận | Chạy `docker compose up --build -V`                                       |
+| Không thấy bảng                              | Kiểm tra `TypeOrmModule.forFeature([...])` trong từng module              |
+| Sửa code không tự reload (Windows)           | Chạy `docker compose up --build --watch`, hoặc dùng cách 2                |
 
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
+## Lưu ý
 
-## License
-
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+`synchronize: true` chỉ dùng ở môi trường phát triển. Trên môi trường thật hãy dùng migration.
