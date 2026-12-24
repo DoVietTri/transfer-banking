@@ -43,6 +43,7 @@ export class AccountsService {
   async deposit(command: DepositCommand): Promise<Account> {
     const { accountNumber, amount } = command;
     /**
+     * Cách 1: sử dụng hàm increment của TypeOrm
      * Vì sao không đọc lên, cộng rồi save? Giả sử số dư là 100 và có hai request cùng nạp 50:
      *  1. Request A đọc được 100.
      *  2. Request B cũng đọc được 100.
@@ -52,16 +53,39 @@ export class AccountsService {
      * Với increment, database tự cộng trên giá trị mới nhất và bắt request sau chờ request trước, nên ra đúng 200.
      * increment(điều_kiện, tên_cột, giá_trị_cộng_thêm)
      */
-    const result = await this.accounts.increment(
-      { accountNumber, status: AccountStatus.ACTIVE },
-      'balance',
-      amount,
+    // const result = await this.accounts.increment(
+    //   { accountNumber, status: AccountStatus.ACTIVE },
+    //   'balance',
+    //   amount,
+    // );
+
+    // if (!result.affected) {
+    //   throw new BadRequestException('Account is inactive.');
+    // }
+
+    // return await this.findOne(accountNumber);
+
+    /**
+     * Cách 2: sử dụng SQL
+     */
+    const [rows, affected] = await this.accounts.query(
+      `
+        UPDATE    accounts
+        SET       balance = balance + $1
+        WHERE     "accountNumber" = $2 AND status = $3
+        RETURNING "accountNumber", "balance"
+      `,
+      [amount, accountNumber, AccountStatus.ACTIVE],
     );
 
-    if (!result.affected) {
-      throw new BadRequestException('Account is inactive.');
+    if (!affected) {
+      throw new BadRequestException('Account is inactive or not found.');
     }
 
-    return await this.findOne(accountNumber);
+    return rows[0];
+  }
+
+  async findAll() {
+    return await this.accounts.find();
   }
 }

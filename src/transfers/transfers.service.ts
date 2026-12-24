@@ -1,26 +1,115 @@
-import { Injectable } from '@nestjs/common';
-import { CreateTransferDto } from './dto/create-transfer.dto.js';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { UpdateTransferDto } from './dto/update-transfer.dto.js';
+import { TransferCommand } from './interfaces/create-transfer.interface.js';
+import { DataSource, EntityManager, QueryFailedError } from 'typeorm';
+import { Decimal } from 'decimal.js';
+import { Account, AccountStatus } from '../accounts/entities/account.entity.js';
+import { Transfer, TransferStatus } from './entities/transfer.entity.js';
 
 @Injectable()
 export class TransfersService {
-  create(createTransferDto: CreateTransferDto) {
-    return 'This action adds a new transfer';
+  constructor(private readonly dataSource: DataSource) {}
+
+  async create(command: TransferCommand) {
+    const { requestId, fromAccount, toAccount } = command;
+    const amount = new Decimal(command.amount);
+
+    if (!amount.gt(0) || amount.decimalPlaces() > 2) {
+      throw new BadRequestException('Invalid amount');
+    }
+    if (fromAccount === toAccount) {
+      throw new BadRequestException('The two accounts must be different');
+    }
+
+    try {
+      return await this.dataSource.transaction(async (manager) => {
+        const locked = new Map<string, Account>();
+
+        for (const accountNumber of [fromAccount, toAccount].sort()) {
+          locked.set(accountNumber, await this.lock(manager, accountNumber));
+        }
+
+        const existing = await manager.findOneBy(Transfer, { requestId });
+        if (existing) {
+          return this.replay(existing, command);
+        }
+
+        const source = locked.get(fromAccount)!;
+        const target = locked.get(toAccount)!;
+
+        if (
+          source.status !== AccountStatus.ACTIVE ||
+          target.status !== AccountStatus.ACTIVE
+        ) {
+          throw new BadRequestException('Account is inactive');
+        }
+
+        if (new Decimal(source.balance).lt(amount)) {
+          throw new BadRequestException('Insufficient balance');
+        }
+
+        const value = amount.toFixed(2);
+
+        await manager.decrement(
+          Account,
+          { accountNumber: fromAccount },
+          'balance',
+          value,
+        );
+
+        await manager.increment(
+          Account,
+          { accountNumber: toAccount },
+          'balance',
+          value,
+        );
+
+        return manager.save(
+          manager.create(Transfer, {
+            requestId,
+            fromAccount,
+            toAccount,
+            amount: value,
+            status: TransferStatus.SUCCESS,
+          }),
+        );
+      });
+    } catch (error) {
+      if (
+        error instanceof QueryFailedError &&
+        (error.driverError as { code?: string }).code === '23505'
+      ) {
+        throw new ConflictException('requestId đã được sử dụng');
+      }
+      throw error;
+    }
   }
 
-  findAll() {
-    return `This action returns all transfers`;
+  private async lock(manager: EntityManager, accountNumber: string) {
+    const account = await manager.findOne(Account, {
+      where: { accountNumber },
+      lock: { mode: 'pessimistic_write' }, // SELECT ... FOR UPDATE
+    });
+    if (!account) {
+      throw new NotFoundException(`Account not found: ${accountNumber}`);
+    }
+    return account;
   }
 
-  findOne(id: number) {
-    return `This action returns a #${id} transfer`;
-  }
+  private replay(existing: Transfer, command: TransferCommand): Transfer {
+    const same =
+      existing.fromAccount === command.fromAccount &&
+      existing.toAccount === command.toAccount &&
+      new Decimal(existing.amount).eq(command.amount);
 
-  update(id: number, updateTransferDto: UpdateTransferDto) {
-    return `This action updates a #${id} transfer`;
-  }
-
-  remove(id: number) {
-    return `This action removes a #${id} transfer`;
+    if (!same) {
+      throw new ConflictException('Request ID has already been used.');
+    }
+    return existing;
   }
 }

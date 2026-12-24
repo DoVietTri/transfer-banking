@@ -27,4 +27,9 @@ export class AccountsController {
       amount: dto.amount,
     });
   }
+
+  @Get()
+  findAll() {
+    return this.accountsService.findAll();
+  }
 }
