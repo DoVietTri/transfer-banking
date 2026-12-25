@@ -10,10 +10,15 @@ import { DataSource, EntityManager, QueryFailedError } from 'typeorm';
 import { Decimal } from 'decimal.js';
 import { Account, AccountStatus } from '../accounts/entities/account.entity.js';
 import { Transfer, TransferStatus } from './entities/transfer.entity.js';
+import { InjectQueue } from '@nestjs/bullmq';
+import { Queue } from 'bullmq';
 
 @Injectable()
 export class TransfersService {
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(
+    private readonly dataSource: DataSource,
+    @InjectQueue('notifications') private readonly queue: Queue,
+  ) {}
 
   async create(command: TransferCommand) {
     const { requestId, fromAccount, toAccount } = command;
@@ -26,8 +31,9 @@ export class TransfersService {
       throw new BadRequestException('The two accounts must be different');
     }
 
+    let transfer: Transfer;
     try {
-      return await this.dataSource.transaction(async (manager) => {
+      transfer = await this.dataSource.transaction(async (manager) => {
         const locked = new Map<string, Account>();
 
         for (const accountNumber of [fromAccount, toAccount].sort()) {
@@ -88,6 +94,21 @@ export class TransfersService {
       }
       throw error;
     }
+
+    void this.queue
+      .add(
+        'transfer-success',
+        { transferId: transfer.id },
+        {
+          jobId: `transfer-${transfer.id}`,
+          attempts: 3,
+          backoff: { type: 'exponential', delay: 2000 },
+          removeOnComplete: 1000,
+        },
+      )
+      .catch((error) => console.error('Cannot add notification job', error));
+
+    return transfer;
   }
 
   private async lock(manager: EntityManager, accountNumber: string) {

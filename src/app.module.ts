@@ -6,6 +6,7 @@ import { AccountsModule } from './accounts/accounts.module.js';
 import { TransfersModule } from './transfers/transfers.module.js';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ConfigModule } from '@nestjs/config';
+import { BullModule } from '@nestjs/bullmq';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
@@ -20,8 +21,6 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
       serviceId: 'transfer-banking',
     }),
     ConfigModule.forRoot(),
-    AccountsModule,
-    TransfersModule,
     TypeOrmModule.forRoot({
       type: 'postgres',
       host: process.env.DB_HOST,
@@ -32,6 +31,11 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
       autoLoadEntities: true,
       synchronize: true, // should only turn on local
     }),
+    BullModule.forRoot({
+      connection: { host: process.env.REDIS_HOST, port: 6379 },
+    }),
+    AccountsModule,
+    TransfersModule,
   ],
   controllers: [AppController],
   providers: [AppService],
