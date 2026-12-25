@@ -22,4 +22,7 @@ export class Account {
 
   @Column({ type: 'enum', enum: AccountStatus, default: AccountStatus.ACTIVE })
   status: string;
+
+  @Column({ type: 'bigint', nullable: true })
+  userId: number;
 }

@@ -20,7 +20,7 @@ export class AccountsService {
   async create(command: CreateAccountCommand): Promise<Account> {
     try {
       const saved = await this.accounts.save(this.accounts.create(command));
-      return await this.findOne(saved.accountNumber);
+      return await this.findOne(saved.accountNumber, saved.userId);
     } catch (error) {
       if (
         error instanceof QueryFailedError &&
@@ -32,8 +32,8 @@ export class AccountsService {
     }
   }
 
-  async findOne(accountNumber: string): Promise<Account> {
-    const account = await this.accounts.findOneBy({ accountNumber });
+  async findOne(accountNumber: string, userId: number): Promise<Account> {
+    const account = await this.accounts.findOneBy({ accountNumber, userId });
     if (!account) {
       throw new NotFoundException('Account not found');
     }
@@ -41,7 +41,7 @@ export class AccountsService {
   }
 
   async deposit(command: DepositCommand): Promise<Account> {
-    const { accountNumber, amount } = command;
+    const { accountNumber, amount, userId } = command;
     /**
      * Cách 1: sử dụng hàm increment của TypeOrm
      * Vì sao không đọc lên, cộng rồi save? Giả sử số dư là 100 và có hai request cùng nạp 50:
@@ -54,7 +54,7 @@ export class AccountsService {
      * increment(điều_kiện, tên_cột, giá_trị_cộng_thêm)
      */
     // const result = await this.accounts.increment(
-    //   { accountNumber, status: AccountStatus.ACTIVE },
+    //   { accountNumber, status: AccountStatus.ACTIVE, userId },
     //   'balance',
     //   amount,
     // );
@@ -72,10 +72,10 @@ export class AccountsService {
       `
         UPDATE    accounts
         SET       balance = balance + $1
-        WHERE     "accountNumber" = $2 AND status = $3
+        WHERE     "accountNumber" = $2 AND status = $3 AND userId = $4
         RETURNING "accountNumber", "balance"
       `,
-      [amount, accountNumber, AccountStatus.ACTIVE],
+      [amount, accountNumber, AccountStatus.ACTIVE, userId],
     );
 
     if (!affected) {
@@ -85,7 +85,11 @@ export class AccountsService {
     return rows[0];
   }
 
-  async findAll() {
-    return await this.accounts.find();
+  async findAll(userId: number) {
+    return await this.accounts.find({
+      where: {
+        userId,
+      },
+    });
   }
 }
