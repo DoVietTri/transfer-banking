@@ -7,6 +7,7 @@ import { TransfersModule } from './transfers/transfers.module.js';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ConfigModule } from '@nestjs/config';
 import { BullModule } from '@nestjs/bullmq';
+import { AuthModule } from './auth/auth.module.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
@@ -34,6 +35,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     BullModule.forRoot({
       connection: { host: process.env.REDIS_HOST, port: 6379 },
     }),
+    AuthModule,
     AccountsModule,
     TransfersModule,
   ],
